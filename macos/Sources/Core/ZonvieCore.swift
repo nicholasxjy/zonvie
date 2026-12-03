@@ -2603,7 +2603,7 @@ final class ZonvieCore {
         // dirty root row before drawing it and dirtying the layer rows that
         // band crosses.
         setBlurEnabled(true)
-        setInheritCwd(noforkMode)
+        setInheritCwd(noforkMode || keepCliWorkingDirectory)
         // The run thread logs from its first instruction, so its logger
         // must already be in its final state.
         applyCoreLogOptions()

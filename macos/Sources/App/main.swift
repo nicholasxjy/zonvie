@@ -42,6 +42,7 @@ let connectDialogEnabled = zonvieArgs.contains("--dialog")
 // After "--", all remaining arguments are passed to nvim
 var cliNvimPath: String? = nil
 var nvimExtraArgs: [String] = []
+var opensCurrentDirectory = false
 /// argv index -> the argument as forwarded to nvim, for the fork parent below.
 var nvimForwardedArgs: [Int: String] = [:]
 /// A file argument for nvim (zonvie_core_nvim_arg_is_file), absolute against
@@ -55,8 +56,12 @@ func absoluteFileArg(_ arg: String, prev: String?, afterDashDash: Bool = false) 
     // against its own cwd.
     let isPath = arg.withCString { a in
         (prev ?? "").withCString { p in
-            zonvie_core_nvim_arg_is_file(prev == nil ? nil : p, strlen(p), a, strlen(a), afterDashDash) ||
-                zonvie_core_nvim_option_value_is_path(prev == nil ? nil : p, strlen(p), a, strlen(a), afterDashDash)
+            let previous = prev == nil ? nil : p
+            if zonvie_core_nvim_arg_is_file(previous, strlen(p), a, strlen(a), afterDashDash) {
+                if arg == "." || arg == "./" { opensCurrentDirectory = true }
+                return true
+            }
+            return zonvie_core_nvim_option_value_is_path(previous, strlen(p), a, strlen(a), afterDashDash)
         }
     }
     if !isPath { return arg }
@@ -465,6 +470,10 @@ if connectDialogEnabled {
     }
 }
 
+// A local `zonvie .` needs the shell's cwd both across detach and when the core spawns nvim.
+let keepCliWorkingDirectory = opensCurrentDirectory && !launchedFromFinder && !connectDialogEnabled &&
+    !connectModeEnabled && !devcontainerModeEnabled && !sshModeEnabled && !ZonvieConfig.shared.neovim.ssh
+
 if !noforkMode && !launchedFromFinder {
     // Check if pipeline cache exists BEFORE deciding to fork.
     // If cache doesn't exist, we must NOT fork because:
@@ -632,8 +641,7 @@ if !noforkMode && !launchedFromFinder {
             // Save original cwd to restore on failure
             let originalCwd = FileManager.default.currentDirectoryPath
 
-            // Change to $HOME before spawn
-            if let home = ProcessInfo.processInfo.environment["HOME"] {
+            if !keepCliWorkingDirectory, let home = ProcessInfo.processInfo.environment["HOME"] {
                 if !FileManager.default.changeCurrentDirectoryPath(home) {
                     print("Warning: failed to chdir to $HOME, continuing with current directory")
                 }

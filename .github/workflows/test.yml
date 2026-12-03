@@ -359,6 +359,11 @@ jobs:
         # A cold cache (no earlier save to restore) rebuilds the core and its
         # deps from scratch: about 29 minutes on this runner, so 30 timed out.
         timeout-minutes: 45
+      - name: CLI working directory
+        run: |
+          python3 macos/Tests/CLICwdTests.py \
+            --zonvie macos/.derived/Build/Products/Debug/zonvie.app/Contents/MacOS/zonvie \
+            --nvim "$ZONVIE_TEST_NVIM"
       - name: GUI Tests
         run: zig build gui-test --summary all
         env:
